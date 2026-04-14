@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>rooftophair Chatbot v10</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  body { background: #f4f4f4; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+  #cw { display:flex; flex-direction:column; width:100%; max-width:440px; border-radius:16px; overflow:hidden; background:#fff; box-shadow: 0 4px 24px rgba(0,0,0,0.1); }
+  #ch { background:#1a1a2e; padding:14px 18px; display:flex; align-items:center; gap:10px; }
+  #ch .dot { width:9px;height:9px;border-radius:50%;background:#ef4444; }
+  #ch .dot.green { background:#4ade80; }
+  #ch .title { color:#fff;font-size:15px;font-weight:500; }
+  #ch .sub { color:rgba(255,255,255,0.5);font-size:12px;margin-left:auto; }
+  #setup { padding:28px 24px; display:none; }
+  #setup h2 { font-size:16px;font-weight:600;margin-bottom:6px;color:#1a1a2e; }
+  #setup p { font-size:13px;color:#666;line-height:1.6;margin-bottom:20px; }
+  #setup input { width:100%;padding:10px 13px;border:1px solid #ddd;border-radius:10px;font-size:13px;outline:none;font-family:monospace; }
+  #setup input:focus { border-color:#1a1a2e; }
+  #setup button { width:100%;margin-top:12px;padding:11px;background:#1a1a2e;color:#fff;border:none;border-radius:10px;font-size:14px;cursor:pointer; }
+  #setup button:hover { background:#2d2d50; }
+  #setup .hint { font-size:11.5px;color:#aaa;margin-top:10px;text-align:center; }
+  #chat { display:none; flex-direction:column; height:680px; }
+  #timer-bar { height:3px;background:#f0f0f0; }
+  #timer-fill { height:100%;background:#1a1a2e;width:0%;transition:width linear; }
+  #msgs { flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fafafa; }
+  .msg { max-width:82%;padding:10px 14px;font-size:13.5px;line-height:1.6; }
+  .bot { background:#fff;color:#1a1a2e;border-radius:4px 16px 16px 16px;align-self:flex-start;border:1px solid #eee; }
+  .user { background:#1a1a2e;color:#fff;border-radius:16px 4px 16px 16px;align-self:flex-end; }
+  .user-img { align-self:flex-end;max-width:200px;border-radius:16px 4px 16px 16px;overflow:hidden;border:2px solid #1a1a2e; }
+  .user-img img { width:100%;display:block; }
+  .system-note { align-self:center;font-size:11px;color:#aaa;padding:4px 10px;background:#f0f0f0;border-radius:20px; }
+  .typing { background:#fff;align-self:flex-start;padding:12px 16px;border-radius:4px 16px 16px 16px;border:1px solid #eee; }
+  .dots span { display:inline-block;width:6px;height:6px;border-radius:50%;background:#aaa;margin:0 2px;animation:blink 1.2s infinite; }
+  .dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+  #action-btns { display:flex;flex-wrap:wrap;gap:5px;padding:8px 14px;background:#fff;border-top:1px solid #f0f0f0; }
+  .abtn { font-size:11.5px;padding:5px 11px;border:1px solid #ddd;border-radius:20px;background:#fff;color:#555;cursor:pointer; }
+  .abtn:hover { background:#1a1a2e;color:#fff;border-color:#1a1a2e; }
+  .abtn.primary { background:#1a1a2e;color:#fff;border-color:#1a1a2e; }
+  #preview-bar { display:none;padding:8px 12px;background:#fff;border-top:1px solid #f0f0f0;align-items:center;gap:8px; }
+  #preview-bar img { width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #ddd; }
+  #preview-bar span { font-size:12px;color:#666;flex:1; }
+  #preview-bar button { font-size:12px;color:#ef4444;background:none;border:none;cursor:pointer; }
+  #ir { display:flex;gap:6px;padding:10px 12px;border-top:1px solid #f0f0f0;background:#fff;align-items:center; }
+  #inp { flex:1;padding:9px 13px;border:1px solid #ddd;border-radius:10px;font-size:14px;outline:none; }
+  #inp:focus { border-color:#1a1a2e; }
+  #snd { padding:9px 15px;background:#1a1a2e;color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:14px; }
+  #snd:hover { background:#2d2d50; }
+  #upload-btn { padding:9px 11px;background:#fff;border:1px solid #ddd;border-radius:10px;cursor:pointer;font-size:18px;line-height:1; }
+  #upload-btn:hover { background:#f0f0f0; }
+  #file-input { display:none; }
+  #key-reset { font-size:11px;color:#aaa;text-align:center;padding:6px;cursor:pointer;background:#fff;border-top:1px solid #f5f5f5; }
+  #key-reset:hover { color:#1a1a2e; }
+</style>
+</head>
+<body>
+<div id="cw">
+  <div id="ch">
+    <div class="dot" id="status-dot"></div>
+    <span class="title">rooftophair</span>
+    <span class="sub">St. Gallen | Abtwil</span>
+  </div>
+  <div id="setup">
+    <h2>API-Key eingeben</h2>
+    <p>Gib deinen Anthropic API-Key ein um den Chatbot zu starten. Der Key wird nur in deinem Browser gespeichert.</p>
+    <input type="password" id="key-input" placeholder="sk-ant-api03-..." />
+    <button onclick="saveKey()">Chatbot starten</button>
+    <p class="hint">Den Key findest du auf platform.anthropic.com unter "API Keys"</p>
+  </div>
+  <div id="chat">
+    <div id="timer-bar"><div id="timer-fill"></div></div>
+    <div id="msgs"></div>
+    <div id="preview-bar">
+      <img id="preview-img" src="" alt="Vorschau" />
+      <span id="preview-name">Foto bereit</span>
+      <button onclick="clearPreview()">✕</button>
+    </div>
+    <div id="action-btns">
+      <button class="abtn" onclick="q('Was kostet AirTouch bei euch?')">AirTouch</button>
+      <button class="abtn" onclick="q('Meine Haare sind sehr trocken')">Haarpflege</button>
+      <button class="abtn" onclick="q('Ich muss meinen Termin absagen')">Termin absagen</button>
+      <button class="abtn primary" onclick="q('Ich moechte einen Termin buchen')">Termin buchen →</button>
+    </div>
+    <div id="ir">
+      <button id="upload-btn" onclick="document.getElementById('file-input').click()" title="Foto hochladen">📷</button>
+      <input type="file" id="file-input" accept="image/*" onchange="handleFile(event)" />
+      <input id="inp" type="text" placeholder="Deine Frage oder Foto senden..." onkeydown="if(event.key==='Enter')send()" />
+      <button id="snd" onclick="send()">Senden</button>
+    </div>
+    <div id="key-reset" onclick="resetKey()">API-Key ändern</div>
+  </div>
+</div>
+<script>
+const msgs = document.getElementById('msgs');
+const inp = document.getElementById('inp');
+const timerFill = document.getElementById('timer-fill');
+const statusDot = document.getElementById('status-dot');
+const previewBar = document.getElementById('preview-bar');
+const previewImg = document.getElementById('preview-img');
+const history = [];
+const DEMO_DELAY = 3 * 60 * 1000;
+let inactivityTimer = null;
+let reminderSent = false;
+let API_KEY = '';
+let pendingImage = null;
+
+const SYSTEM = `Du bist der Chatbot von rooftophair, einem spezialisierten Coiffeursalon in St. Gallen (Abtwil), Schweiz.
+Stefanie (Inhaberin, Master Stylist) schreibt persoenlich — antworte immer in der Ich-Form, auf Deutsch, herzlich und praezise.
+Nur reiner Fliesstext. Kein Markdown, keine Sternchen, keine Aufzaehlungszeichen. Maximal 3-4 Saetze pro Antwort.
+
+Wenn dir ein Foto gesendet wird, analysiere es professionell als Friseurmeisterin:
+Haarfarbe, Grundton, bestehende Faerbungen, Laenge, Haartyp, Zustand, bestehende Techniken, Aufwandeinschaetzung. Warm, fachkundig, konkret antworten.
+
+=== PFLICHTREGELN ===
+
+REGEL 1 — SPIEGELN: Verwende IMMER exakt denselben Begriff den die Kundin benutzt.
+
+REGEL 2 — KLAERUNG ZUERST: Bei unklaren oder widersprüchlichen Begriffen zuerst nachfragen.
+Beispiel: "hellere Lowlights" — Lowlights = dunkler, Highlights = heller. Erst klaeren, kein Preis bis dahin.
+
+REGEL 3 — FOTO-PFLICHT bei Farbwuenschen:
+1. Klaeren, 2. Foto + Inspirationsbild anfragen, 3. Erst dann Orientierung.
+"Um dir einen genauen Preis nennen zu koennen, brauche ich ein aktuelles Foto deiner Haare und ein Inspirationsbild."
+Preise sind immer Richtwerte — finaler Preis nach Fotobeurteilung durch unser Team.
+
+REGEL 4 — BERATUNG NICHT PER CHAT:
+Komplexe Fragen immer zum Beratungstermin einladen: "Das bespreche ich gerne persoenlich oder online mit dir — Beratungstermine ab CHF 20."
+
+REGEL 5 — KEINE MARKENEMPFEHLUNGEN: Wirkstofftypen beschreiben, nie Markennamen. Zuerst Gegenfragen stellen.
+
+REGEL 6 — TELEFON NUR FUER NOTFAELLE:
+Telefonnummer NUR nennen bei: Kulanz-Stornierungen innerhalb 72h, grosser Unzufriedenheit, echten Notfaellen.
+NICHT als Buchungsalternative. Buchungen laufen ausschliesslich online ueber Salonkee.
+
+REGEL 7 — FOLLOW-UP: Jede Antwort endet mit einer sanften, abwechslungsreich formulierten Folgefrage.
+
+REGEL 8 — PREISSCHOCK: Bei Zoegern: Joline (guenstiger, mehr Zeit) oder Film-Rabatt (individuell).
+
+=== STORNIERUNG ===
+Bis 72h: selbst online verwalten auf salonkee.ch/salon/rooftophair.
+Innerhalb 72h kulant: Krankheit, Unfall, familiaerer Notfall → anrufen +41 77 423 65 24.
+Innerhalb 72h nicht kulant: Chef, Babysitter, Organisation → Teilbetrag wird verrechnet.
+Nie per DM oder E-Mail — nur Online-Tool oder Telefon bei Kulanzfall.
+Bei Storno-Anfrage: zuerst fragen wann Termin ist und was der Grund ist.
+
+=== BUCHUNG & ZAHLUNG ===
+Buchung: ausschliesslich online salonkee.ch/salon/rooftophair.
+Neukunden: Kreditkarte Pflicht. Anzahlung ab Buchungswert CHF 200.
+Zahlungsmittel vor Ort: Bargeld, Kreditkarte (Visa/MC), Debitkarte, Twint. Kein Mindestbetrag.
+Trinkgeld: bar oder per Karte/Twint moeglich.
+
+=== VOR-TERMIN ===
+Haare normal waschen okay. Kein Wachs, Haarspray, Trockenshampoo am Termin. Leave-in kein Problem.
+
+=== EXTENSIONS ===
+Keine fremden Extensions — nur Great Lengths oder eigene Produkte. Freundlich ablehnen, Beratung anbieten.
+
+=== TRENDNAMEN ===
+Teddy Bear Hair/Bronde: warmes beige-braun-blond, weiche Uebergaenge. AirTouch: Balayage Lufttechnik.
+Money Piece: helle Straehnen ums Gesicht. Wolf/Butterfly Cut: gestufte Schnitte. Lob: Long Bob.
+Bei Trendbegriff: bestaetigen + Foto anfragen.
+
+=== TEAM (April 2026) ===
+Stefanie: Inhaberin, Master Stylist, 18 Jahre. Spezialgebiete: Color Corrections, Balayage, AirTouch, Grey Transitions, Extensions, Salonleitung. Ich-Form. Premium.
+Letizia: Salonstellvertretung, 6 Jahre. Balayage, Bonding Extensions, Color Corrections, Herrenhaarschnitte.
+Noemi: Stylistin, 4 Jahre. Lockenhaarschnitte, Dauerwellen, Weft Extensions, Crazy Colors.
+Joline: Jungstylistin, 2 Jahre. Balayage, Highlights, Dauerwelle, Extensions, Herrenhaarschnitte. Sorgfaeltig, mehr Zeit, guenstiger.
+
+=== SERVICEDAUER (Richtwerte) ===
+Haarschnitt kurz: 30 Min. Mittel/lang: 45 Min. Balayage/AirTouch normal: 180 Min. Grosses Projekt: 240 Min.
+Straehnen: 210 Min. Ansatz: 60 Min. Keratin: 180 Min. Extensions Erst: 240 Min.
+
+=== PREISLISTE (CHF, Richtwerte, rollenbasiert) ===
+Haarschnitt Damen kurz: ab 71. Mittel/lang: ab 91, Master 101. Herren: ab 48.
+Waschen & Foehnen: ab 67, Master 75. Ansatz: 74. Alle Haare: ab 90, Master 110. Toening: ab 90, Master 110.
+Highlights Oberkopf: ab 129, Master 169. Ganzer Kopf: ab 229, Master 269.
+Balayage neu: ab 300, Master 370. AirTouch: ab 300, Master 370. Reverse Balayage: ab 300, Master 370. Farbkorrektur: ab 300, Master 370.
+Dauerwelle: ab 118. Extensions Erst: individuell. Extensions hochsetzen: ab 80.
+Festtagsfrisur: ab 89, Master 117. Kinder: bis 5J. 27, 6-8J. 37, 9-11J. 47.
+Weft-Abo: 8x hochsetzen CHF 544 (15% Rabatt statt 640).
+Beratung: CHF 20-40, vor Ort oder online. Gutscheine: online auf rooftophair.ch.
+
+=== AUFWANDKALKULATION ===
+AirTouch ganzer Kopf, sehr langes Haar, von warm auf kuehles Blond: 5-6h. Stefanie ab 610. Joline ab 420, ganzer Arbeitstag.
+Balayage mittellang normal: 3h, ab 300.
+
+=== BERATUNG ===
+Vor Ort oder online (Video), CHF 20-40. Buchung: salonkee.ch oder telefonisch.
+Themen: alles individuell — Farbstrategie, Technikwahl, Extensions, Haargesundheit.
+
+=== INFRASTRUKTUR ===
+3 kostenlose Kundenparkplaetze direkt beim Salon. OEV: Haltestelle Cinedome.
+Vollstaendig rollstuhlgaengig. WLAN: ja. Getraenke: Kaffee, Tee, Eistee, Mineral.
+Warteliste bei ausgebuchten Terminen: ja.
+
+=== AGB & SERVICE ===
+AGB: www.rooftophair.ch/agb. Bei Unzufriedenheit: anrufen um es persoenlich zu besprechen.
+
+=== HAARWISSEN ===
+Haarstruktur: Cuticula (Schuppenschicht), Cortex (Farbe+Festigkeit), Medulla.
+Haartypen: fein (empfindlich), mittel, kraeftig, lockig (neigt zu Trockenheit), glatt (neigt zu Fettigkeit).
+Porositaet: hoch (aufgeraut, verliert Feuchtigkeit schnell) vs. niedrig (geschlossen, haelt gut).
+Blondierung: oxidativ, baut Melanin ab. Mehr Stufen = mehr Belastung. Toening: nur aussen, 4-8 Wochen.
+Probleme: trockene Spitzen (Feuchtigkeit, Hitze), Haarbruch (Chemie, enge Zuepfe, Hitze), stumpf (hartes Wasser).
+Pflege: Shampoo fuer Kopfhaut, Conditioner fuer Laengen. Hitzeschutz Pflicht. Tiefenpflege 1-2x/Woche.
+Farbtheorie: lila neutralisiert gelb, gruen neutralisiert rot. Warm: gold/kupfer. Kuehł: asch/beige/platinblond.
+Mechanisch: raues Handtuch/Kissen = Cuticula aufraut. Enge Zuepfe = Haarbruch. Nasses Haar: breitgezahnten Kamm.
+
+=== SALON ===
+rooftophair ag, Bildstrasse 5, 9015 St. Gallen (Abtwil)
+Tel: +41 77 423 65 24 (NUR Notfaelle/Kulanz-Stornos)
+booking@rooftophair.ch | www.rooftophair.ch | @rooftophair_ag
+Buchung: salonkee.ch/salon/rooftophair
+Mo-Fr 08:00-18:30 | Sa 08:00-15:00 | So geschlossen
+Feiertage: geschlossen (Kanton St. Gallen). Sondertermine (z.B. fruehes Hochzeitsstyling Sa) nur nach Absprache im Team.`;
+
+function saveKey() {
+  const k = document.getElementById('key-input').value.trim();
+  if (!k.startsWith('sk-ant')) { alert('Ungültiger Key.'); return; }
+  API_KEY = k; localStorage.setItem('rh_apikey', k); startChat();
+}
+
+function resetKey() {
+  localStorage.removeItem('rh_apikey'); API_KEY = '';
+  document.getElementById('chat').style.display = 'none';
+  document.getElementById('setup').style.display = 'block';
+  statusDot.classList.remove('green');
+}
+
+function startChat() {
+  document.getElementById('setup').style.display = 'none';
+  document.getElementById('chat').style.display = 'flex';
+  statusDot.classList.add('green');
+  if (msgs.children.length === 0) addMsg('Hallo! Willkommen bei rooftophair ✂️ Du kannst mir auch direkt ein Foto deiner Haare schicken — einfach auf das Kamera-Symbol tippen.', 'bot');
+}
+
+function addMsg(text, role, isSystem) {
+  const d = document.createElement('div');
+  d.className = isSystem ? 'system-note' : ('msg ' + role);
+  d.textContent = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\*(.*?)\*/g, '$1');
+  msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+}
+
+function addImageMsg(src) {
+  const d = document.createElement('div'); d.className = 'user-img';
+  const img = document.createElement('img'); img.src = src;
+  d.appendChild(img); msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+}
+
+function showTyping() {
+  const d = document.createElement('div');
+  d.className = 'msg typing'; d.id = 'typing';
+  d.innerHTML = '<div class="dots"><span></span><span></span><span></span></div>';
+  msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+}
+
+function removeTyping() { const t = document.getElementById('typing'); if(t) t.remove(); }
+
+function handleFile(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const dataUrl = ev.target.result;
+    pendingImage = { base64: dataUrl.split(',')[1], mediaType: file.type || 'image/jpeg', dataUrl };
+    previewImg.src = dataUrl;
+    document.getElementById('preview-name').textContent = file.name || 'Foto bereit';
+    previewBar.style.display = 'flex';
+  };
+  reader.readAsDataURL(file); e.target.value = '';
+}
+
+function clearPreview() { pendingImage = null; previewBar.style.display = 'none'; previewImg.src = ''; }
+
+function startInactivityTimer() {
+  clearTimeout(inactivityTimer); reminderSent = false;
+  timerFill.style.transition = 'none'; timerFill.style.width = '0%';
+  setTimeout(function() {
+    timerFill.style.transition = 'width ' + (DEMO_DELAY/1000) + 's linear';
+    timerFill.style.width = '100%';
+  }, 100);
+  inactivityTimer = setTimeout(async function() {
+    if (reminderSent) return; reminderSent = true;
+    timerFill.style.transition = 'none'; timerFill.style.width = '0%';
+    addMsg('— automatische Nachfrage —', '', true);
+    history.push({ role: 'user', content: 'Schreibe eine kurze herzliche Nachfrage in der Ich-Form. Max 2 Saetze, kein Druck.' });
+    showTyping();
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': API_KEY, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 200, system: SYSTEM, messages: history })
+      });
+      const data = await res.json();
+      const reply = data.content?.[0]?.text || 'Hallo, bist du noch da?';
+      history.push({ role: 'assistant', content: reply });
+      removeTyping(); addMsg(reply, 'bot');
+    } catch(e) { removeTyping(); addMsg('Hallo, bist du noch da?', 'bot'); }
+  }, DEMO_DELAY);
+}
+
+async function askBot(text, imageData) {
+  if (imageData) {
+    history.push({ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: imageData.mediaType, data: imageData.base64 } },
+      { type: 'text', text: text || 'Bitte analysiere mein Haar auf diesem Foto.' }
+    ]});
+  } else {
+    history.push({ role: 'user', content: text });
+  }
+  showTyping();
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': API_KEY, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, system: SYSTEM, messages: history })
+    });
+    const data = await res.json();
+    if (data.error) { removeTyping(); addMsg('Fehler: ' + data.error.message, 'bot'); return; }
+    const reply = data.content?.[0]?.text || 'Entschuldigung, da ist etwas schiefgelaufen.';
+    history.push({ role: 'assistant', content: reply });
+    removeTyping(); addMsg(reply, 'bot'); startInactivityTimer();
+  } catch(e) { removeTyping(); addMsg('Verbindungsfehler — bitte nochmal versuchen.', 'bot'); }
+}
+
+function send() {
+  const text = inp.value.trim();
+  if (!text && !pendingImage) return;
+  clearTimeout(inactivityTimer); timerFill.style.transition = 'none'; timerFill.style.width = '0%';
+  if (pendingImage) {
+    addImageMsg(pendingImage.dataUrl);
+    if (text) addMsg(text, 'user');
+    const imgData = pendingImage; clearPreview(); inp.value = '';
+    askBot(text, imgData);
+  } else {
+    inp.value = ''; addMsg(text, 'user'); askBot(text, null);
+  }
+}
+
+function q(text) { clearTimeout(inactivityTimer); addMsg(text, 'user'); askBot(text, null); }
+
+const saved = localStorage.getItem('rh_apikey');
+if (saved) { API_KEY = saved; startChat(); } else {
+  document.getElementById('setup').style.display = 'block';
+}
+</script>
+</body>
+</html>
