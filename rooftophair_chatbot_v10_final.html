@@ -88,7 +88,7 @@ let reminderSent = false;
 let pendingImage = null;
 
 // Adresse deines Türstehers (Cloudflare Worker) – nach dem Einrichten hier eintragen:
-const CARLINA_URL = 'https://DEIN-WORKER.workers.dev';
+const CARLINA_URL = 'https://carlina.stegulina.workers.dev';
 
 async function callCarlina(maxTokens) {
   const res = await fetch(CARLINA_URL, {
