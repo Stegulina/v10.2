@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>rooftophair Chatbot</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  body { background: #f4f4f4; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+  #cw { display:flex; flex-direction:column; width:100%; max-width:440px; border-radius:16px; overflow:hidden; background:#fff; box-shadow: 0 4px 24px rgba(0,0,0,0.1); }
+  #ch { background:#1a1a2e; padding:14px 18px; display:flex; align-items:center; gap:10px; }
+  #ch .dot { width:9px;height:9px;border-radius:50%;background:#ef4444; }
+  #ch .dot.green { background:#4ade80; }
+  #ch .title { color:#fff;font-size:15px;font-weight:500; }
+  #ch .sub { color:rgba(255,255,255,0.5);font-size:12px;margin-left:auto; }
+  #chat { display:none; flex-direction:column; height:680px; }
+  #timer-bar { height:3px;background:#f0f0f0; }
+  #timer-fill { height:100%;background:#1a1a2e;width:0%;transition:width linear; }
+  #msgs { flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fafafa; }
+  .msg { max-width:82%;padding:10px 14px;font-size:13.5px;line-height:1.6; }
+  .bot { background:#fff;color:#1a1a2e;border-radius:4px 16px 16px 16px;align-self:flex-start;border:1px solid #eee; }
+  .user { background:#1a1a2e;color:#fff;border-radius:16px 4px 16px 16px;align-self:flex-end; }
+  .user-img { align-self:flex-end;max-width:200px;border-radius:16px 4px 16px 16px;overflow:hidden;border:2px solid #1a1a2e; }
+  .user-img img { width:100%;display:block; }
+  .system-note { align-self:center;font-size:11px;color:#aaa;padding:4px 10px;background:#f0f0f0;border-radius:20px; }
+  .typing { background:#fff;align-self:flex-start;padding:12px 16px;border-radius:4px 16px 16px 16px;border:1px solid #eee; }
+  .dots span { display:inline-block;width:6px;height:6px;border-radius:50%;background:#aaa;margin:0 2px;animation:blink 1.2s infinite; }
+  .dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+  #action-btns { display:flex;flex-wrap:wrap;gap:5px;padding:8px 14px;background:#fff;border-top:1px solid #f0f0f0; }
+  .abtn { font-size:11.5px;padding:5px 11px;border:1px solid #ddd;border-radius:20px;background:#fff;color:#555;cursor:pointer; }
+  .abtn:hover { background:#1a1a2e;color:#fff;border-color:#1a1a2e; }
+  .abtn.primary { background:#1a1a2e;color:#fff;border-color:#1a1a2e; }
+  #preview-bar { display:none;padding:8px 12px;background:#fff;border-top:1px solid #f0f0f0;align-items:center;gap:8px; }
+  #preview-bar img { width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #ddd; }
+  #preview-bar span { font-size:12px;color:#666;flex:1; }
+  #preview-bar button { font-size:12px;color:#ef4444;background:none;border:none;cursor:pointer; }
+  #ir { display:flex;gap:6px;padding:10px 12px;border-top:1px solid #f0f0f0;background:#fff;align-items:center; }
+  #inp { flex:1;padding:9px 13px;border:1px solid #ddd;border-radius:10px;font-size:14px;outline:none; }
+  #inp:focus { border-color:#1a1a2e; }
+  #snd { padding:9px 15px;background:#1a1a2e;color:#fff;border:none;border-radius:10px;cursor:pointer;font-size:14px; }
+  #snd:hover { background:#2d2d50; }
+  #upload-btn { padding:9px 11px;background:#fff;border:1px solid #ddd;border-radius:10px;cursor:pointer;font-size:18px;line-height:1; }
+  #upload-btn:hover { background:#f0f0f0; }
+  #file-input { display:none; }
+</style>
+</head>
+<body>
+<div id="cw">
+  <div id="ch">
+    <div class="dot" id="status-dot"></div>
+    <span class="title">rooftophair</span>
+    <span class="sub">St. Gallen | Abtwil</span>
+  </div>
+  <div id="chat">
+    <div id="timer-bar"><div id="timer-fill"></div></div>
+    <div id="msgs"></div>
+    <div id="preview-bar">
+      <img id="preview-img" src="" alt="Vorschau" />
+      <span id="preview-name">Foto bereit</span>
+      <button onclick="clearPreview()">✕</button>
+    </div>
+    <div id="action-btns">
+      <button class="abtn" onclick="q('Was kostet AirTouch bei euch?')">AirTouch</button>
+      <button class="abtn" onclick="q('Meine Haare sind sehr trocken')">Haarpflege</button>
+      <button class="abtn" onclick="q('Ich muss meinen Termin absagen')">Termin absagen</button>
+      <button class="abtn primary" onclick="q('Ich moechte einen Termin buchen')">Termin buchen →</button>
+    </div>
+    <div id="ir">
+      <button id="upload-btn" onclick="document.getElementById('file-input').click()" title="Foto hochladen">📷</button>
+      <input type="file" id="file-input" accept="image/*" onchange="handleFile(event)" />
+      <input id="inp" type="text" placeholder="Deine Frage oder Foto senden..." onkeydown="if(event.key==='Enter')send()" />
+      <button id="snd" onclick="send()">Senden</button>
+    </div>
+  </div>
+</div>
+<script>
+const msgs = document.getElementById('msgs');
+const inp = document.getElementById('inp');
+const timerFill = document.getElementById('timer-fill');
+const statusDot = document.getElementById('status-dot');
+const previewBar = document.getElementById('preview-bar');
+const previewImg = document.getElementById('preview-img');
+const history = [];
+const DEMO_DELAY = 3 * 60 * 1000;
+let inactivityTimer = null;
+let reminderSent = false;
+let pendingImage = null;
+
+// Adresse deines Türstehers (Cloudflare Worker) – nach dem Einrichten hier eintragen:
+const CARLINA_URL = 'https://carlina.stegulina.workers.dev';
+
+async function callCarlina(maxTokens) {
+  const res = await fetch(CARLINA_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages: history, max_tokens: maxTokens })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.reply) throw new Error(data.error || 'Fehler');
+  return data.reply;
+}
+
+function startChat() {
+  document.getElementById('chat').style.display = 'flex';
+  statusDot.classList.add('green');
+  if (msgs.children.length === 0) addMsg('Hallo! Willkommen bei rooftophair ✂️ Du kannst mir auch direkt ein Foto deiner Haare schicken — einfach auf das Kamera-Symbol tippen.', 'bot');
+}
+
+function addMsg(text, role, isSystem) {
+  const d = document.createElement('div');
+  d.className = isSystem ? 'system-note' : ('msg ' + role);
+  d.textContent = text.replace(/\*\*(.*?)\*\*/g, '$1').replace(/\*(.*?)\*/g, '$1');
+  msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+}
+
+function addImageMsg(src) {
+  const d = document.createElement('div'); d.className = 'user-img';
+  const img = document.createElement('img'); img.src = src;
+  d.appendChild(img); msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+}
+
+function showTyping() {
+  const d = document.createElement('div');
+  d.className = 'msg typing'; d.id = 'typing';
+  d.innerHTML = '<div class="dots"><span></span><span></span><span></span></div>';
+  msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+}
+
+function removeTyping() { const t = document.getElementById('typing'); if(t) t.remove(); }
+
+function handleFile(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    // Foto auf max. 1500 px verkleinern (spart Kosten, Handy-Fotos sind sonst zu gross)
+    const img = new Image();
+    img.onload = function() {
+      const scale = Math.min(1, 1500 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const dataUrl = c.toDataURL('image/jpeg', 0.85);
+      pendingImage = { base64: dataUrl.split(',')[1], mediaType: 'image/jpeg', dataUrl };
+      previewImg.src = dataUrl;
+      document.getElementById('preview-name').textContent = file.name || 'Foto bereit';
+      previewBar.style.display = 'flex';
+    };
+    img.onerror = function() { alert('Dieses Foto konnte nicht gelesen werden. Bitte ein JPG oder PNG wählen.'); };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file); e.target.value = '';
+}
+
+function clearPreview() { pendingImage = null; previewBar.style.display = 'none'; previewImg.src = ''; }
+
+function startInactivityTimer() {
+  clearTimeout(inactivityTimer); reminderSent = false;
+  timerFill.style.transition = 'none'; timerFill.style.width = '0%';
+  setTimeout(function() {
+    timerFill.style.transition = 'width ' + (DEMO_DELAY/1000) + 's linear';
+    timerFill.style.width = '100%';
+  }, 100);
+  inactivityTimer = setTimeout(async function() {
+    if (reminderSent) return; reminderSent = true;
+    timerFill.style.transition = 'none'; timerFill.style.width = '0%';
+    addMsg('— automatische Nachfrage —', '', true);
+    history.push({ role: 'user', content: 'Schreibe eine kurze herzliche Nachfrage in der Ich-Form. Max 2 Saetze, kein Druck.' });
+    showTyping();
+    try {
+      const reply = await callCarlina(200);
+      history.push({ role: 'assistant', content: reply });
+      removeTyping(); addMsg(reply, 'bot');
+    } catch(e) { removeTyping(); addMsg('Hallo, bist du noch da?', 'bot'); }
+  }, DEMO_DELAY);
+}
+
+async function askBot(text, imageData) {
+  if (imageData) {
+    history.push({ role: 'user', content: [
+      { type: 'image', source: { type: 'base64', media_type: imageData.mediaType, data: imageData.base64 } },
+      { type: 'text', text: text || 'Bitte analysiere mein Haar auf diesem Foto.' }
+    ]});
+  } else {
+    history.push({ role: 'user', content: text });
+  }
+  showTyping();
+  try {
+    const reply = await callCarlina(1000);
+    history.push({ role: 'assistant', content: reply });
+    removeTyping(); addMsg(reply, 'bot'); startInactivityTimer();
+  } catch(e) { history.pop(); removeTyping(); addMsg('Verbindungsfehler — bitte nochmal versuchen.', 'bot'); }
+}
+
+function send() {
+  const text = inp.value.trim();
+  if (!text && !pendingImage) return;
+  clearTimeout(inactivityTimer); timerFill.style.transition = 'none'; timerFill.style.width = '0%';
+  if (pendingImage) {
+    addImageMsg(pendingImage.dataUrl);
+    if (text) addMsg(text, 'user');
+    const imgData = pendingImage; clearPreview(); inp.value = '';
+    askBot(text, imgData);
+  } else {
+    inp.value = ''; addMsg(text, 'user'); askBot(text, null);
+  }
+}
+
+function q(text) { clearTimeout(inactivityTimer); addMsg(text, 'user'); askBot(text, null); }
+
+startChat();
+</script>
+</body>
+</html>
