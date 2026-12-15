@@ -43,6 +43,19 @@
   #upload-btn { padding:9px 11px;background:#fff;border:1px solid #ddd;border-radius:10px;cursor:pointer;font-size:18px;line-height:1; }
   #upload-btn:hover { background:#f0f0f0; }
   #file-input { display:none; }
+  .af { align-self:stretch; background:#fff; border:1px solid #e4e4e4; border-radius:14px; padding:14px; font-size:13px; }
+  .af h3 { font-size:14px; margin-bottom:4px; color:#1a1a2e; }
+  .af p { color:#666; line-height:1.5; margin-bottom:10px; }
+  .af input[type=text], .af textarea { width:100%; padding:8px 11px; border:1px solid #ddd; border-radius:9px; font-size:13.5px; margin-bottom:8px; outline:none; font-family:inherit; }
+  .af input[type=text]:focus, .af textarea:focus { border-color:#1a1a2e; }
+  .af textarea { resize:vertical; min-height:54px; }
+  .af .row { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  .af .row label { flex:1; min-width:140px; border:1px solid #ddd; border-radius:9px; padding:7px 9px; cursor:pointer; display:flex; gap:6px; align-items:center; color:#444; }
+  .af .ok { display:flex; gap:8px; align-items:flex-start; color:#555; line-height:1.45; margin:4px 0 10px; font-size:12px; }
+  .af .ok input { margin-top:2px; }
+  .af button { width:100%; padding:10px; background:#1a1a2e; color:#fff; border:none; border-radius:10px; font-size:14px; cursor:pointer; }
+  .af button:disabled { opacity:.5; cursor:default; }
+  .af .err { color:#c0392b; font-size:12px; margin-top:6px; min-height:1em; }
 </style>
 </head>
 <body>
@@ -98,7 +111,65 @@ async function callCarlina(maxTokens) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.reply) throw new Error(data.error || 'Fehler');
-  return data.reply;
+  return data;
+}
+
+// ── Termin-Anfrage ────────────────────────────────────────────
+const REMINDER_PROMPT = 'Schreibe eine kurze herzliche Nachfrage in der Ich-Form. Max 2 Saetze, kein Druck.';
+let anfrageGesendet = false;
+
+function showAnfrageForm() {
+  if (anfrageGesendet || document.getElementById('anfrage-form')) return;
+  const f = document.createElement('div');
+  f.className = 'af'; f.id = 'anfrage-form';
+  f.innerHTML =
+    '<h3>Anfrage an rooftophair senden</h3>' +
+    '<p>So kennen wir deine Wünsche und Fotos aus diesem Chat schon vor deinem Termin.</p>' +
+    '<input type="text" id="af-name" placeholder="Vor- und Nachname" autocomplete="name">' +
+    '<input type="text" id="af-kontakt" placeholder="Telefon oder E-Mail" autocomplete="email">' +
+    '<div class="row">' +
+      '<label><input type="radio" name="af-weiter" value="selbst" checked> Ich buche selbst online</label>' +
+      '<label><input type="radio" name="af-weiter" value="rueckmeldung"> Bitte meldet euch bei mir</label>' +
+    '</div>' +
+    '<textarea id="af-bemerkung" placeholder="Wunschtage oder Bemerkung (freiwillig)"></textarea>' +
+    '<label class="ok"><input type="checkbox" id="af-ok"> <span>Ich bin einverstanden, dass dieser Chat inkl. Fotos und meine Kontaktdaten an rooftophair gesendet und nach 30 Tagen gelöscht werden.</span></label>' +
+    '<button id="af-send">Anfrage senden</button>' +
+    '<div class="err" id="af-err"></div>';
+  msgs.appendChild(f);
+  document.getElementById('af-send').onclick = sendAnfrage;
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+async function sendAnfrage() {
+  const err = document.getElementById('af-err');
+  const btn = document.getElementById('af-send');
+  const name = document.getElementById('af-name').value.trim();
+  const kontakt = document.getElementById('af-kontakt').value.trim();
+  if (!name || !kontakt) { err.textContent = 'Bitte Name und Telefon oder E-Mail angeben.'; return; }
+  if (!document.getElementById('af-ok').checked) { err.textContent = 'Bitte bestätige die Einwilligung.'; return; }
+  const weiter = document.querySelector('input[name="af-weiter"]:checked').value;
+  btn.disabled = true; btn.textContent = 'Wird gesendet …'; err.textContent = '';
+  try {
+    const res = await fetch(CARLINA_URL + '/anfrage', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: name, kontakt: kontakt, weiter: weiter, einwilligung: true,
+        bemerkung: document.getElementById('af-bemerkung').value.trim(),
+        messages: history.filter(function(m) { return m.content !== REMINDER_PROMPT; })
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || 'Fehler');
+    anfrageGesendet = true;
+    document.getElementById('anfrage-form').remove();
+    addMsg(weiter === 'rueckmeldung'
+      ? 'Danke ' + name.split(' ')[0] + ', deine Anfrage ist bei uns! Wir melden uns so rasch wie möglich bei dir.'
+      : 'Danke ' + name.split(' ')[0] + ', deine Anfrage ist bei uns! Buche deinen Termin jetzt hier: salonkee.ch/salon/rooftophair — wir kennen deine Vorgeschichte dann schon.', 'bot');
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Anfrage senden';
+    err.textContent = 'Das hat leider nicht geklappt. Bitte nochmals versuchen.';
+  }
 }
 
 function startChat() {
@@ -165,10 +236,10 @@ function startInactivityTimer() {
     if (reminderSent) return; reminderSent = true;
     timerFill.style.transition = 'none'; timerFill.style.width = '0%';
     addMsg('— automatische Nachfrage —', '', true);
-    history.push({ role: 'user', content: 'Schreibe eine kurze herzliche Nachfrage in der Ich-Form. Max 2 Saetze, kein Druck.' });
+    history.push({ role: 'user', content: REMINDER_PROMPT });
     showTyping();
     try {
-      const reply = await callCarlina(200);
+      const reply = (await callCarlina(200)).reply;
       history.push({ role: 'assistant', content: reply });
       removeTyping(); addMsg(reply, 'bot');
     } catch(e) { removeTyping(); addMsg('Hallo, bist du noch da?', 'bot'); }
@@ -186,9 +257,10 @@ async function askBot(text, imageData) {
   }
   showTyping();
   try {
-    const reply = await callCarlina(1000);
-    history.push({ role: 'assistant', content: reply });
-    removeTyping(); addMsg(reply, 'bot'); startInactivityTimer();
+    const data = await callCarlina(1000);
+    history.push({ role: 'assistant', content: data.reply });
+    removeTyping(); addMsg(data.reply, 'bot');
+    if (data.anfrage) showAnfrageForm(); else startInactivityTimer();
   } catch(e) { history.pop(); removeTyping(); addMsg('Verbindungsfehler — bitte nochmal versuchen.', 'bot'); }
 }
 
