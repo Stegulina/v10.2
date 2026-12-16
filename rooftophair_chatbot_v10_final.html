@@ -55,6 +55,7 @@
   .af .ok input { margin-top:2px; }
   .af button { width:100%; padding:10px; background:#1a1a2e; color:#fff; border:none; border-radius:10px; font-size:14px; cursor:pointer; }
   .af button:disabled { opacity:.5; cursor:default; }
+  .af .note { background:#fff6e5; border:1px solid #f3d9a4; color:#7a5a12; border-radius:9px; padding:8px 10px; font-size:12px; line-height:1.45; margin-bottom:10px; }
   .af .err { color:#c0392b; font-size:12px; margin-top:6px; min-height:1em; }
 </style>
 </head>
@@ -118,6 +119,11 @@ async function callCarlina(maxTokens) {
 const REMINDER_PROMPT = 'Schreibe eine kurze herzliche Nachfrage in der Ich-Form. Max 2 Saetze, kein Druck.';
 let anfrageGesendet = false;
 
+// Warnung beim Schliessen, solange eine Anfrage offen ist
+window.addEventListener('beforeunload', function (e) {
+  if (!anfrageGesendet && document.getElementById('anfrage-form')) { e.preventDefault(); e.returnValue = ''; }
+});
+
 function showAnfrageForm() {
   if (anfrageGesendet || document.getElementById('anfrage-form')) return;
   const f = document.createElement('div');
@@ -125,8 +131,10 @@ function showAnfrageForm() {
   f.innerHTML =
     '<h3>Anfrage an rooftophair senden</h3>' +
     '<p>So kennen wir deine Wünsche und Fotos aus diesem Chat schon vor deinem Termin.</p>' +
+    '<div class="note"><b>Wichtig:</b> Dieser Chat wird nicht gespeichert. Sobald du das Fenster schliesst, ist er weg. Damit wir deinen Verlauf und deine Fotos bekommen, sende bitte hier deine Anfrage.</div>' +
     '<input type="text" id="af-name" placeholder="Vor- und Nachname" autocomplete="name">' +
-    '<input type="text" id="af-kontakt" placeholder="Telefon oder E-Mail" autocomplete="email">' +
+    '<input type="text" id="af-telefon" placeholder="Handynummer (Pflicht, z.B. für WhatsApp)" autocomplete="tel" inputmode="tel">' +
+    '<input type="text" id="af-email" placeholder="E-Mail (freiwillig)" autocomplete="email" inputmode="email">' +
     '<div class="row">' +
       '<label><input type="radio" name="af-weiter" value="selbst" checked> Ich buche selbst online</label>' +
       '<label><input type="radio" name="af-weiter" value="rueckmeldung"> Bitte meldet euch bei mir</label>' +
@@ -144,8 +152,10 @@ async function sendAnfrage() {
   const err = document.getElementById('af-err');
   const btn = document.getElementById('af-send');
   const name = document.getElementById('af-name').value.trim();
-  const kontakt = document.getElementById('af-kontakt').value.trim();
-  if (!name || !kontakt) { err.textContent = 'Bitte Name und Telefon oder E-Mail angeben.'; return; }
+  const telefon = document.getElementById('af-telefon').value.trim();
+  const email = document.getElementById('af-email').value.trim();
+  if (!name) { err.textContent = 'Bitte deinen Namen angeben.'; return; }
+  if (telefon.replace(/[^0-9]/g, '').length < 9) { err.textContent = 'Bitte eine gültige Handynummer angeben.'; return; }
   if (!document.getElementById('af-ok').checked) { err.textContent = 'Bitte bestätige die Einwilligung.'; return; }
   const weiter = document.querySelector('input[name="af-weiter"]:checked').value;
   btn.disabled = true; btn.textContent = 'Wird gesendet …'; err.textContent = '';
@@ -154,7 +164,7 @@ async function sendAnfrage() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        name: name, kontakt: kontakt, weiter: weiter, einwilligung: true,
+        name: name, telefon: telefon, email: email, weiter: weiter, einwilligung: true,
         bemerkung: document.getElementById('af-bemerkung').value.trim(),
         messages: history.filter(function(m) { return m.content !== REMINDER_PROMPT; })
       })
@@ -175,7 +185,7 @@ async function sendAnfrage() {
 function startChat() {
   document.getElementById('chat').style.display = 'flex';
   statusDot.classList.add('green');
-  if (msgs.children.length === 0) addMsg('Hallo! Willkommen bei rooftophair ✂️ Du kannst mir auch direkt ein Foto deiner Haare schicken — einfach auf das Kamera-Symbol tippen.', 'bot');
+  if (msgs.children.length === 0) addMsg('Hallo, ich bin Carlina, die KI-Assistentin von rooftophair ✂️ Ich helfe dir gerne bei Fragen zu Farbe, Schnitt, Preisen und Terminen. Du kannst mir auch direkt ein Foto deiner Haare schicken, einfach auf das Kamera-Symbol tippen.', 'bot');
 }
 
 function addMsg(text, role, isSystem) {
@@ -203,6 +213,10 @@ function removeTyping() { const t = document.getElementById('typing'); if(t) t.r
 function handleFile(e) {
   const file = e.target.files[0]; if (!file) return;
   const reader = new FileReader();
+  if (/hei[cf]$/i.test(file.name) || /hei[cf]/i.test(file.type)) {
+    alert('Dieses Foto ist im iPhone-Format (HEIC) und kann hier leider nicht geöffnet werden. Tipp: Mach direkt im Chat mit dem Handy ein Foto oder speichere es als JPG.');
+    e.target.value = ''; return;
+  }
   reader.onload = function(ev) {
     // Foto auf max. 1500 px verkleinern (spart Kosten, Handy-Fotos sind sonst zu gross)
     const img = new Image();
