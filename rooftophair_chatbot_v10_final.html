@@ -75,10 +75,10 @@
       <button onclick="clearPreview()">✕</button>
     </div>
     <div id="action-btns">
-      <button class="abtn" onclick="q('Was kostet AirTouch bei euch?')">AirTouch</button>
-      <button class="abtn" onclick="q('Meine Haare sind sehr trocken')">Haarpflege</button>
+      <button class="abtn primary" onclick="openAnfrage()">Anfrage senden</button>
+      <button class="abtn" onclick="window.open(BUCHUNG_URL, '_blank', 'noopener')">Termin buchen →</button>
       <button class="abtn" onclick="q('Ich muss meinen Termin absagen')">Termin absagen</button>
-      <button class="abtn primary" onclick="q('Ich moechte einen Termin buchen')">Termin buchen →</button>
+      <button class="abtn" id="shop-btn" onclick="window.open(SHOP_URL, '_blank', 'noopener')">Produkte-Shop →</button>
     </div>
     <div id="ir">
       <button id="upload-btn" onclick="document.getElementById('file-input').click()" title="Foto hochladen">📷</button>
@@ -104,6 +104,11 @@ let pendingImage = null;
 // Adresse deines Türstehers (Cloudflare Worker) – nach dem Einrichten hier eintragen:
 const CARLINA_URL = 'https://carlina.stegulina.workers.dev';
 
+// Links für die Knöpfe unten
+const BUCHUNG_URL = 'https://salonkee.ch/salon/rooftophair';
+const SHOP_URL = '';   // ← hier die Adresse des Produkte-Shops eintragen, z.B. 'https://...'
+if (!SHOP_URL) document.getElementById('shop-btn').style.display = 'none';
+
 async function callCarlina(maxTokens) {
   const res = await fetch(CARLINA_URL, {
     method: 'POST',
@@ -124,6 +129,14 @@ window.addEventListener('beforeunload', function (e) {
   if (!anfrageGesendet && document.getElementById('anfrage-form')) { e.preventDefault(); e.returnValue = ''; }
 });
 
+function openAnfrage() {
+  if (anfrageGesendet) { addMsg('Deine Anfrage ist schon bei uns, danke! Wir melden uns bei dir.', 'bot'); return; }
+  const f = document.getElementById('anfrage-form');
+  if (f) { f.scrollIntoView({ behavior: 'smooth' }); return; }
+  clearTimeout(inactivityTimer);
+  showAnfrageForm();
+}
+
 function showAnfrageForm() {
   if (anfrageGesendet || document.getElementById('anfrage-form')) return;
   const f = document.createElement('div');
@@ -139,13 +152,17 @@ function showAnfrageForm() {
       '<label><input type="radio" name="af-weiter" value="selbst" checked> Ich buche selbst online</label>' +
       '<label><input type="radio" name="af-weiter" value="rueckmeldung"> Bitte meldet euch bei mir</label>' +
     '</div>' +
-    '<textarea id="af-bemerkung" placeholder="Wunschtage oder Bemerkung (freiwillig)"></textarea>' +
+    '<textarea id="af-bemerkung" placeholder="' + (hatChat() ? 'Wunschtage oder Bemerkung (freiwillig)' : 'Was wünschst du dir? z.B. Farbe, Schnitt, Wunschtage') + '"></textarea>' +
     '<label class="ok"><input type="checkbox" id="af-ok"> <span>Ich bin einverstanden, dass dieser Chat inkl. Fotos und meine Kontaktdaten an rooftophair gesendet und nach 30 Tagen gelöscht werden.</span></label>' +
     '<button id="af-send">Anfrage senden</button>' +
     '<div class="err" id="af-err"></div>';
   msgs.appendChild(f);
   document.getElementById('af-send').onclick = sendAnfrage;
   msgs.scrollTop = msgs.scrollHeight;
+}
+
+function hatChat() {
+  return history.some(function(m) { return m.role === 'user' && m.content !== REMINDER_PROMPT; });
 }
 
 async function sendAnfrage() {
@@ -157,6 +174,7 @@ async function sendAnfrage() {
   if (!name) { err.textContent = 'Bitte deinen Namen angeben.'; return; }
   if (telefon.replace(/[^0-9]/g, '').length < 9) { err.textContent = 'Bitte eine gültige Handynummer angeben.'; return; }
   if (!document.getElementById('af-ok').checked) { err.textContent = 'Bitte bestätige die Einwilligung.'; return; }
+  if (!hatChat() && !document.getElementById('af-bemerkung').value.trim()) { err.textContent = 'Bitte beschreibe kurz, was du dir wünschst.'; return; }
   const weiter = document.querySelector('input[name="af-weiter"]:checked').value;
   btn.disabled = true; btn.textContent = 'Wird gesendet …'; err.textContent = '';
   try {
